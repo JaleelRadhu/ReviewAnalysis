@@ -1,46 +1,90 @@
 # src/data/demo_sampler.py
 import random
+from collections import defaultdict
 from typing import List, Dict, Optional
 
 class DemoSampler:
-    def __init__(self, train_data: Optional[List[Dict]] = None, synth_func=None):
-        """
+    def __init__(self, train_data: Optional[List[Dict]] = None):
+        """Initialize the demo sampler with training data.
+        
         Args:
-            train_data: list of dicts with keys:
-                - "text": text of training example
-                - "label_path": full path string (e.g., "Course Material > Lecture Slides")
-            synth_func: optional callable for synthetic demo generation
-                Takes label_path and k, returns list of {"demo_text", "demo_label"}
+            train_data: List of training examples with 'full_category_path' and other fields
         """
         self.train_data = train_data or []
-        self.synth_func = synth_func
+        # Dictionary to store indices for each category at each level
+        # Format: {level: {category: [indices]}}
+        self.category_indices: Dict[int, Dict[str, List[int]]] = defaultdict(lambda: defaultdict(list))
+        self._initialize_indices()
+
+    def _initialize_indices(self):
+        """Initialize indices for each category at each level."""
+        if not self.train_data:
+            return
+
+        for idx, item in enumerate(self.train_data):
+            if 'full_category_path' not in item:
+                continue
+                
+            path = item['full_category_path'].split(' > ')[1:]  # Skip 'root'
+            current = "root"
+            
+            # Store index for each level of the path
+            for level, category in enumerate(path):
+                current = f"{current}/{category}"
+                self.category_indices[level][current].append(idx)
 
     def select_demos(
-        self, k: int, current_label = None, candidate_set = None,  ## PROPERLY WRITE THIS PART DEPENDING ON LATER IMPLEMENTATION DESIGN OF SAMPLER
-    ) -> List[Dict[str, str]]:
+        self, k: int, current_label: str, candidate_set: List[str]
+    ) -> List[Dict[str, dict]]:
+        """Select k demonstrations for the current category level.
+        
+        Args:
+            k: Number of demonstrations to select
+            current_label: Current category path
+            candidate_set: List of possible next categories
+            
+        Returns:
+            List of demonstrations with demo_text and demo_label
         """
-        Select K demonstrations for current label and candidate set.
-        Returns list of dicts with keys:
-            - demo_text
-            - demo_label
-            - current_label
-        """
-        if k == 0:
+        if not self.train_data or k == 0:
             return []  # zero-shot
 
-        # 1. Filter train_data for examples whose next label is in candidate_set
-        matching_examples = [
-            ex for ex in self.train_data
-            if ex.get("current_label") == current_label and ex.get("demo_label") in candidate_set
-        ]
+        # Get the current level (count '/' in the path)
+        level = current_label.count('/')
+        
+        demos = []
+        # Try to get examples for each candidate category
+        available_candidates = [c for c in candidate_set if self.category_indices[level][c]]
+        
+        if not available_candidates:
+            return []
 
-        # 2. If enough examples, sample up to k
-        if matching_examples:
-            return random.sample(matching_examples, min(k, len(matching_examples)))
+        # Calculate samples per category
+        samples_per_category = max(1, k // len(available_candidates))
+        
+        for category in available_candidates:
+            # Get indices for this category
+            category_indices = self.category_indices[level][category]
+            
+            # Randomly sample from these indices
+            selected_indices = random.sample(
+                category_indices, 
+                min(samples_per_category, len(category_indices))
+            )
+            
+            # Add selected examples to demos
+            for idx in selected_indices:
+                example = self.train_data[idx]
+                demos.append({
+                    'demo_text': {
+                        'question': example.get('question', ''),
+                        'answer': example.get('answer', ''),
+                        'aspect': example.get('aspect', ''),
+                        'opinion': example.get('opinion', '')
+                    },
+                    'demo_label': category
+                })
 
-        # 3. If no real examples, generate synthetic demos if synth_func is provided
-        # if self.synth_func:
-        #     return self.synth_func(current_label, candidate_set, k)
-
-        # 4. Fallback: zero-shot
-        return []
+        # Shuffle demos
+        random.shuffle(demos)
+        return demos[:k]

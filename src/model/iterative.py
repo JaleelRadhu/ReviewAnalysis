@@ -1,6 +1,13 @@
 # src/model/iterative.py
+
+
+# To:
+import os
 import sys
-sys.path.append("/home/abdullahm/jaleel/Review_analysis")
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+# import sys
+# sys.path.append("/home/abdullahm/jaleel/Review_analysis")
 from typing import List, Iterable
 from src.llm.client import LLMClient
 from src.data.loader import LabelTree
@@ -30,6 +37,7 @@ class IterativePredictor:
         max_depth = self.cfg.get("predictor", {}).get("max_depth", 6)
         # print(f"question: {text['question']} answer: {text['answer']} aspect: {text['aspect']} opinion: {text['opinion']}")
         for level in range(max_depth):
+            print("------- PROMPT--------------------")
             candidate_set = self.tree.children(current)
             if not candidate_set:
                 break
@@ -118,17 +126,22 @@ if __name__ == "__main__":
     cfg = load_config()
     set_seed(cfg.get("seed", 42))
 
-    # Load dataset
+    # Load datasets
     test_path = cfg["paths"]["test_json"]
+    train_path = cfg["paths"]["train_json"]
+    
     with open(test_path, "r", encoding="utf-8") as f:
         test_data = json.load(f)
+        
+    with open(train_path, "r", encoding="utf-8") as f:
+        train_data = json.load(f)
 
     # Load label tree
     tree_path = cfg["paths"]["category_tree"]
     label_tree = LabelTree(tree_path)
 
-    # Initialize demo sampler
-    sampler = DemoSampler()  # implement select_demos later
+    # Initialize demo sampler with training data
+    sampler = DemoSampler(train_data)
 
     # Initialize LLM client
     llm_client = get_llm_client(cfg)

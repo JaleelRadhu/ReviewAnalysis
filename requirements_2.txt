@@ -1,0 +1,13 @@
+anytree==2.13.0
+numpy
+pandas
+pyyaml
+tqdm
+ipython
+ipykernel
+jupyter_client
+jupyter_core
+dotenv
+jinja2
+transformers
+torch

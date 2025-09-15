@@ -3,7 +3,7 @@ from pathlib import Path
 import random
 import numpy as np
 
-def load_config(path: str = "/home/abdullahm/jaleel/Review_analysis/src/config/default.yaml") -> dict:
+def load_config(path: str = "src/config/default.yaml") -> dict:
     """Load YAML config and return as dictionary."""
     with open(path, "r") as f:
         cfg = yaml.safe_load(f)

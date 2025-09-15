@@ -76,7 +76,7 @@ class HFClient:
             raise ImportError("You must `pip install transformers` to use HFClient.")
 
         hf_token = os.getenv("HF_API_KEY")  # Optional, for private models
-        print(hf_token)
+        # print("HF TOKEN",hf_token)
         self.generator = pipeline(
             "text-generation",
             model=model_name,
